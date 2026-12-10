@@ -24,7 +24,8 @@ Claude writes part of it for you: your personality name, your genres, short reac
 At the end:
 
 - **Blend:** swap a short code with a friend and get a side-by-side comparison with a compatibility score. The code carries your name, personality and a few totals, never prompts or project names.
-- **Save as video:** in Chrome or Edge on a computer, records the whole story with its music, ready for Stories.
+- **Share any slide:** every slide has a share button that turns it into a 1080x1920 image for Stories.
+- **Save as video:** one tap makes a one-minute video of your slides with the music, in any browser, phone included. On a computer with Chrome or Edge you can also record the full animated story.
 - **Public copy:** an optional second page with your personal details removed (prompts, project and chat names, skill names, awards), for sharing or screen recording.
 
 At the end you get a 1080x1920 share card in four colors. It leaves out your prompts and project names, so it's safe to post.
@@ -115,4 +116,4 @@ Everything runs on your computer and nothing is uploaded. Your private page show
 
 Built on [claude-wrapped](https://github.com/nateherkai/claude-wrapped) by Nate Herk, which made the scanner, the story player and the original design. This version adds the Claude-written lines, awards, the new personality, Blend, video export, the public copy and a new soundtrack.
 
-MIT. See `LICENSE`.
+MIT. See `LICENSE`. Slide images use [html-to-image](https://github.com/bubkoo/html-to-image) (MIT), inlined in the page.

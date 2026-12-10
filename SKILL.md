@@ -77,13 +77,14 @@ It reads two sources:
 
 7. Give them a short teaser without spoiling the reveals: their hours, and that a personality, awards and a roast are waiting. Then give the page path and tell them to turn the sound on and tap through. Mention the two buttons at the end:
    - **Blend with a friend:** copy their Blend code, paste a friend's, and get a side-by-side comparison with a compatibility score. The code holds their name, personality and a few totals, never prompts or project names.
-   - **Save as video:** in Chrome or Edge on a computer, records the story with its music into a video for Stories. They pick "this tab" when asked.
+   - **Save as video:** "Quick video" is one tap in any browser, phone included: about a minute of the slides with a slow zoom and the music, saved as an MP4. "Full animated recording" (Chrome or Edge on a computer) records every animation; they pick "this tab" when asked.
+   - **Share any slide:** the share button at the top of each slide turns it into a 1080x1920 image to post or save. On the private copy, remind them to check the image first.
 
 8. If `coverage.pruned` is true in the JSON, tell them in one line: Claude Code deletes sessions older than 30 days by default, so the Claude Code part of their Wrapped starts on `coverage.codeFirstDay`. Adding `"cleanupPeriodDays": 400` to `~/.claude/settings.json` keeps a full year for next time. Don't change their settings for them unless they ask. If `coverage.partial` is true but `pruned` is false, their history simply starts then; don't blame the cleanup. If they also use the Claude app, a chat export fills in the rest of the year.
 
 ## What's in the story
 
-Cover, a one-line intro, first prompt of the year (typed out), days active as twelve little calendars with the longest streak, a guess-the-hours game, hours with Claude, prompts and words (as a shelf of novels), top model reveal, top projects, the Claude app (only with an export), most-played skills, Claude's toolbox, genres (Claude's read of their sessions), languages, a guess-your-peak-time game, the Claude clock, the biggest day, a guess-your-please-count game, the receipts, the Claude Awards, the API-price value of the year, a top-percent estimate, the Claude personality (a four-slider fingerprint, a four-letter code, and a name Claude writes for them), the roast, the toast, the prediction, and the share card with Blend and video buttons.
+Cover, a one-line intro, first prompt of the year (typed out), days active as twelve little calendars with the longest streak, a guess-the-hours game, hours with Claude, prompts and words (as a shelf of novels), top model reveal, top projects, the Claude app (only with an export), most-played skills, Claude's toolbox, genres (Claude's read of their sessions), languages, a guess-your-peak-time game, the Claude clock, the biggest day, a guess-your-please-count game, the receipts, the Claude Awards, the API-price value of the year, a top-percent estimate, the Claude personality (a four-slider fingerprint, a four-letter code, and a name Claude writes for them), the roast, the toast, the prediction, and the share card with Blend and video buttons. Every slide (except the games) has its own share button.
 
 Slides without data are skipped, and the words slides only appear after step 4. A chat-only Wrapped has no model, skills, tools, languages, value, or top-percent slides, because the export doesn't carry that data.
 
@@ -101,7 +102,7 @@ Controls: tap the right side to go forward, the left side to go back, press and 
 - `scripts/scan-worker.mjs`: parses Claude Code transcripts (models, tools, skills, slash commands, MCP, languages, use cases, receipts, active time, award candidates).
 - `scripts/chat-export.mjs`: reads the claude.ai export (zip, folder, or `conversations.json`) into the same shape.
 - `scripts/common.mjs`: the scoring rules both readers share (genres, receipts, word counts).
-- `assets/template.html`: the story player, music engine, share card, Blend and video recorder. The data is inlined into it, so each page is one self-contained file.
+- `assets/template.html`: the story player, music engine, share card, per-slide images, Blend and both video modes. It inlines html-to-image (MIT) to turn a slide into a picture. The data is inlined into it, so each page is one self-contained file.
 
 ## Estimates
 
