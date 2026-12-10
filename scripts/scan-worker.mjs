@@ -32,6 +32,39 @@ const markMinutes = (from, to) => {
   let a = Math.max(0, Math.floor((from - YEAR_START) / 60000)), b = Math.min(minuteMap.length - 1, Math.floor((to - YEAR_START) / 60000));
   for (let i = a; i <= b; i++) minuteMap[i] = 1;
 };
+// Award candidates: a few standout prompts per category, so Claude can hand out awards later.
+// They stay in the local JSON file and are never embedded in the page unless Claude picks one.
+const CAND_MAX = 5;
+const cands = { longest: [], night: [], heated: [], polite: [], hype: [], curious: [], pushback: [] };
+const phrases = {};
+const SECRETISH = /(sk-[a-z0-9]{6}|ghp_|xox[bp]-|AKIA[0-9A-Z]{8}|password|passwd|api[_-]?key|secret|token=|BEGIN [A-Z ]*PRIVATE)/i;
+function keep(cat, item) {
+  const L = cands[cat]; L.push(item); L.sort((a, b) => b.score - a.score); if (L.length > CAND_MAX) L.length = CAND_MAX;
+}
+// Prompts written by scripts or orchestrators (worker briefs, role prompts) aren't "you", so a session that opens with one is skipped.
+const SCRIPTED = /^(isolation notice|you are (a|an|the) |run exactly|your (task|job) is|task:|system:)/i;
+function collectCandidate(prompt, words, ts, d, S) {
+  const flat = prompt.replace(/\s+/g, ' ').trim();
+  if (S.prompts === 1 && (SCRIPTED.test(flat) || flat.includes('ISOLATION NOTICE'))) S.scripted = true;
+  if (S.scripted || !flat || SECRETISH.test(flat)) return;
+  const h = d.getHours(), base = { ts, hour: h, words, project: projectName(S.cwd) };
+  if (flat.length > 1200) { keep('longest', { ...base, score: words, text: flat.slice(0, 200) + '...' }); return; } // pasted documents only qualify as "longest"
+  const low = flat.toLowerCase(), item = { ...base, text: flat.slice(0, 240) };
+  keep('longest', { ...item, score: words });
+  if (h < 5) keep('night', { ...item, score: (h + 1) * 10 + Math.min(words, 30) / 10 });
+  const bangs = (flat.match(/!/g) || []).length;
+  const heat = bangs + (/\b[A-Z]{4,}\b/.test(flat) ? 3 : 0) + (/\b(wtf|wth|ffs|fuck\w*|shit\w*|damn\w*|ugh+|bruh)\b/.test(low) ? 4 : 0);
+  if (heat >= 3) keep('heated', { ...item, score: heat });
+  const nice = (low.match(/\b(please|pls|thank you|thanks|appreciate|sorry)\b/g) || []).length;
+  if (nice >= 2) keep('polite', { ...item, score: nice });
+  const hype = (low.match(/\b(wow|amazing|incredible|perfect|beautiful|love it|nailed it|awesome|insane|genius)\b/g) || []).length + bangs * .3;
+  if (hype >= 1.5) keep('hype', { ...item, score: hype });
+  const q = (flat.match(/\?/g) || []).length;
+  if (q >= 3) keep('curious', { ...item, score: q });
+  if (/\b(that'?s wrong|still (not|broken|doesn'?t|isn'?t)|not what i (asked|wanted)|doesn'?t work|try again|you broke|nope)\b/.test(low)) keep('pushback', { ...item, score: 1 / (1 + words / 20) });
+  if (words <= 4 && flat.length <= 40) { const k = low.replace(/[^\p{L}\p{N} ']/gu, '').trim(); if (k) phrases[k] = (phrases[k] || 0) + 1; }
+}
+
 const seenMsgIds = new Set();
 const seenPrompts = new Set();
 const fileSet = new Set();
@@ -194,7 +227,7 @@ function handleLine(line, S, isSub, touch) {
         if (name === 'WebFetch') A.webFetches++;
         if (name === 'WebSearch') A.webSearches++;
         if (name === 'TodoWrite') A.todoUpdates++;
-        if (name === 'Bash' && typeof inp.command === 'string') {
+        if (!isSub && name === 'Bash' && typeof inp.command === 'string') { // subagent commits are not yours
           if (/\bgit\b[^\n]*\bcommit\b/.test(inp.command)) A.gitCommits++;
           if (/\bgit\b[^\n]*\bpush\b/.test(inp.command)) A.gitPushes++;
         }
@@ -243,7 +276,8 @@ function handleLine(line, S, isSub, touch) {
   A.weekdays[d.getDay()]++;
   if (o.entrypoint) inc(A.entrypoints, o.entrypoint);
   const words = scorePrompt(A, prompt);
-  
+  if (!cmd && !/^sdk/.test(o.entrypoint || S.entry || '')) collectCandidate(prompt, words, ts, d, S); // skip slash commands and scripted runs
+
   if (S.textPrompts < 3) { S.text += ' ' + prompt.slice(0, 1500); S.textPrompts++; }
   const snippet = prompt.replace(/\s+/g, ' ').slice(0, 160);
   if (!A.firstPrompt || ts < A.firstPrompt.ts) A.firstPrompt = { ts, text: snippet, project: projectName(S.cwd) };
@@ -255,4 +289,6 @@ for (const f of files) {
   parentPort.postMessage({ progress: 1 });
 }
 A.filesTouched = fileSet.size; // only the count leaves the worker, never the paths
+A.candidates = cands;
+A.phrases = Object.fromEntries(Object.entries(phrases).filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).slice(0, 40));
 parentPort.postMessage({ done: A, minuteMap });

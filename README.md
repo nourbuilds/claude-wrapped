@@ -2,7 +2,7 @@
 
 Your year with Claude, told like Spotify Wrapped. Type `/claude-wrapped` in Claude Code, and it turns the history already on your computer into a story: your hours, top model, most-played skills, your biggest day, the receipts, and your Claude personality, with its own music and a share card at the end.
 
-Presented by AIS. An unofficial fan project, not affiliated with Anthropic or Spotify.
+Based on [claude-wrapped](https://github.com/nateherkai/claude-wrapped) by Nate Herkai. An unofficial fan project, not affiliated with Anthropic or Spotify.
 
 ![Claude Wrapped slides: cover, hours, top model, receipts, personality, and the share card](docs/hero.jpg)
 
@@ -95,4 +95,4 @@ Claude Code deletes sessions older than 30 days by default. To keep a whole year
 
 ## License
 
-MIT. The AIS logo in `assets/` is a trademark of AI Automation Society and isn't covered by the license.
+MIT. Original work copyright (c) Nate Herkai; see `LICENSE`.

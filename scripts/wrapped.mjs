@@ -24,6 +24,17 @@ const CHAT = (v => (v && v !== true ? String(v) : null))(arg('chat', null));
 const OUT_DIR = path.resolve(String(arg('out', path.join(os.homedir(), 'claude-wrapped'))));
 const CLAUDE_DIR = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 const log = (...a) => process.stderr.write(a.join(' ') + '\n');
+const RENDER_ONLY = argv.includes('--render');     // rebuild the page from the saved JSON (after Claude writes its words)
+const PUBLIC_COPY = argv.includes('--public-copy'); // also write a copy with personal details removed
+
+if (RENDER_ONLY) {
+  const jp = path.join(OUT_DIR, `claude-wrapped-${YEAR}.json`);
+  if (!fs.existsSync(jp)) { log(`No ${jp} yet. Run without --render first.`); process.exit(2); }
+  const written = renderAll(JSON.parse(fs.readFileSync(jp, 'utf8')));
+  for (const p of written) console.log(p);
+  openPage(written[0]);
+  process.exit(0);
+}
 
 // ---------- find transcripts ----------
 const projectsDir = path.join(CLAUDE_DIR, 'projects');
@@ -31,13 +42,14 @@ if (!fs.existsSync(projectsDir) && !CHAT) {
   log(`No Claude Code history found at ${projectsDir}. Run some Claude Code sessions first, or pass --chat <your claude.ai export zip>.`);
   process.exit(2);
 }
+let oldestMtime = Date.now();
 function walk(dir, out) {
   let ents; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; }
   for (const e of ents) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) walk(p, out);
     else if (e.name.endsWith('.jsonl')) {
-      try { const st = fs.statSync(p); if (new Date(st.mtimeMs).getFullYear() >= YEAR) out.push({ p, size: st.size }); } catch {}
+      try { const st = fs.statSync(p); oldestMtime = Math.min(oldestMtime, st.mtimeMs); if (new Date(st.mtimeMs).getFullYear() >= YEAR) out.push({ p, size: st.size }); } catch {}
     }
   }
   return out;
@@ -86,6 +98,11 @@ function mergeAgg(acc, p) {
     if (typeof v === 'number') acc[k] = (acc[k] || 0) + v;
     else if (Array.isArray(v) && k === 'sessions') acc[k] = (acc[k] || []).concat(v);
     else if (Array.isArray(v)) acc[k] = (acc[k] || new Array(v.length).fill(0)).map((x, i) => x + v[i]);
+    else if (k === 'candidates') {
+      acc[k] ||= {};
+      for (const [cat, list] of Object.entries(v || {})) acc[k][cat] = (acc[k][cat] || []).concat(list).sort((a, b) => b.score - a.score).slice(0, 5);
+    }
+    else if (k === 'phrases') { acc[k] ||= {}; for (const [ph, n] of Object.entries(v || {})) acc[k][ph] = (acc[k][ph] || 0) + n; }
     else if (k === 'firstPrompt') { if (v && (!acc[k] || v.ts < acc[k].ts)) acc[k] = v; }
     else if (k === 'longestPrompt') { if (v && (!acc[k] || v.words > acc[k].words)) acc[k] = v; }
     else if (v && typeof v === 'object') {
@@ -266,10 +283,15 @@ const traits = {
   marathon: clamp(medianSession / 90),
   polite: clamp(((A.please || 0) + (A.thanks || 0)) / Math.max(1, A.prompts) / 0.25),
   toolsmith: clamp((((T.Skill || 0) + (T.MCP || 0)) / Math.max(1, toolTotal)) / 0.08 + (A.slashPrompts || 0) / Math.max(1, A.prompts) * 2),
-  shipper: clamp((A.gitCommits || 0) / activeDaysN / 3),
+  shipper: clamp((A.gitCommits || 0) / activeDaysN / 6),
   research: reads / Math.max(1, builds + reads),
   variety: clamp(projects.length / 25),
   speed: clamp(sessionsN / activeDaysN / 8),
+  // Prompt-based traits: these work for Claude app users too, who have no tool data.
+  curious: clamp((A.questions || 0) / Math.max(1, A.prompts) / 0.5),
+  perfectionist: clamp(((A.pushback || 0) + (A.interrupts || 0)) / Math.max(1, A.prompts) / 0.08),
+  hype: clamp((A.wow || 0) / Math.max(1, A.prompts) / 0.06),
+  novelist: clamp(((A.promptWords || 0) / Math.max(1, A.prompts)) / 150),
 };
 const ARCHETYPES = [
   { key: 'architect', name: 'The Architect', score: traits.build * 0.6 + traits.marathon * 0.4, colors: ['#FF6B35', '#FFD23F'],
@@ -296,9 +318,19 @@ const ARCHETYPES = [
     tagline: 'A new project every time you blink.', desc: 'You bounced across more projects than most people touch in a career. Curiosity is your operating system.' },
   { key: 'diplomat', name: 'The Diplomat', score: traits.polite * 0.8, colors: ['#FF8FAB', '#FFE5EC'],
     tagline: 'Manners, even with machines.', desc: 'You said please and thank you more than almost anyone. When the AI takes over, you are on the safe list.' },
+  { key: 'philosopher', name: 'The Philosopher', score: traits.curious * 0.85, colors: ['#3A0CA3', '#4CC9F0'],
+    tagline: 'You came with questions, not orders.', desc: 'A big share of your prompts ended in a question mark. You use Claude to think out loud and understand why, not just how.' },
+  { key: 'perfectionist', name: 'The Perfectionist', score: traits.perfectionist * 0.85, colors: ['#D00000', '#FFBA08'],
+    tagline: 'Close is not done.', desc: 'You pushed back, hit Esc, and asked for another pass more than most. Claude learned your standards the hard way.' },
+  { key: 'hype', name: 'The Hype Machine', score: traits.hype * 0.9, colors: ['#FF4D6D', '#FFD60A'],
+    tagline: 'Every good answer got a standing ovation.', desc: 'Wow, perfect, love it. You celebrate wins out loud, and Claude got more compliments from you than most coworkers ever do.' },
+  { key: 'novelist', name: 'The Novelist', score: traits.novelist * 0.75, colors: ['#6A4C93', '#F4A261'],
+    tagline: 'Your prompts have chapters.', desc: 'Your prompts run long: full context, background, examples. You brief Claude like a new hire you actually want to succeed.' },
 ];
-const persona = ARCHETYPES.reduce((b, a) => (a.score > b.score ? a : b));
-const runnerUp = ARCHETYPES.filter(a => a !== persona).reduce((b, a) => (a.score > b.score ? a : b));
+const ranked = [...ARCHETYPES].sort((a, b) => b.score - a.score);
+const persona = ranked[0], runnerUp = ranked[1];
+// How strongly you match each of your top three types (100% = the type fits you completely).
+const mix = ranked.slice(0, 3).map(a => ({ name: a.name, match: Math.round(clamp(a.score) * 100) / 100 }));
 const meanHour = A.hours.reduce((a, n, h) => a + n * h, 0) / hoursTotal;
 const code = [
   traits.build >= 0.3 ? 'B' : 'R',
@@ -311,6 +343,13 @@ const codeLegend = {
   D: ['Delegator', 'You hand work to subagents.'], S: ['Solo', 'You and Claude, one on one.'],
   O: ['Owl', 'You peak late.'], L: ['Lark', 'You peak early.'],
   M: ['Marathon', 'Long, deep sessions.'], Q: ['Quick', 'Short, sharp sessions.'],
+};
+// Every one of the 16 four-letter codes has a name, so the code is a type of its own.
+const CODE_NAMES = {
+  BDOM: 'The Night Factory', BDOQ: 'The Midnight Dispatcher', BDLM: 'The Dawn Foreman', BDLQ: 'The Morning Dispatcher',
+  BSOM: 'The Night Craftsman', BSOQ: 'The Midnight Tinkerer', BSLM: 'The Early Architect', BSLQ: 'The Sunrise Sprinter',
+  RDOM: 'The Night Research Lab', RDOQ: 'The Owl Scout Leader', RDLM: 'The Morning Think Tank', RDLQ: 'The Dawn Scout',
+  RSOM: 'The Midnight Scholar', RSOQ: 'The Night Browser', RSLM: 'The Morning Philosopher', RSLQ: 'The Early Explorer',
 };
 
 // ---------- name ----------
@@ -334,7 +373,9 @@ const coverageGap = codeFirstDay ? Math.round((new Date(codeFirstDay) - new Date
 
 const data = {
   version: 1, year: YEAR, name, generatedAt: new Date().toISOString(),
-  coverage: { firstDay, lastDay: activeDayKeys.at(-1) || null, codeFirstDay, partial: coverageGap > 20, fromHistoryDays: extraDays, files: totalFiles, chat: !!chat },
+  // pruned: the oldest session file on disk is only about a month old, which is what Claude Code's 30-day cleanup leaves behind.
+  // If older files are still there, a late start just means that's when this person started, so we don't blame the cleanup.
+  coverage: { firstDay, lastDay: activeDayKeys.at(-1) || null, codeFirstDay, partial: coverageGap > 20, pruned: coverageGap > 20 && totalFiles > 0 && (Date.now() - oldestMtime) / 864e5 < 40, fromHistoryDays: extraDays, files: totalFiles, chat: !!chat },
   totals: {
     sessions: sessionsMain.length + (A.extraSessions || 0), prompts: A.prompts || 0, replies: A.assistantTurns || 0,
     activeHours: Math.round(wallMinutes / 60), minutes: Math.round(wallMinutes), claudeHours: Math.round(activeMinutes / 60), activeDays: activeDayKeys.length, longestStreak: longest, streakEnd: longestEnd,
@@ -363,8 +404,13 @@ const data = {
   },
   firstPrompt: A.firstPrompt ? { date: dayKey(new Date(A.firstPrompt.ts)), text: A.firstPrompt.text, project: A.firstPrompt.project } : null,
   entrypoints: A.entrypoints || {},
+  // Local only: raw material for Claude's awards. Stripped before anything is embedded in a page.
+  candidates: A.candidates || {},
+  phrases: Object.fromEntries(Object.entries(A.phrases || {}).sort((a, b) => b[1] - a[1]).slice(0, 25)),
   personality: { key: persona.key, name: persona.name, tagline: persona.tagline, desc: persona.desc, colors: persona.colors, runnerUp: runnerUp.name,
-    code, legend: code.split('').map(c => ({ letter: c, word: codeLegend[c][0], line: codeLegend[c][1] })),
+    code, codeName: CODE_NAMES[code], mix,
+    vector: Object.fromEntries(['build', 'night', 'early', 'delegate', 'marathon', 'polite', 'toolsmith', 'research', 'curious', 'perfectionist', 'hype'].map(k => [k, Math.round(traits[k] * 100) / 100])),
+    legend: code.split('').map(c => ({ letter: c, word: codeLegend[c][0], line: codeLegend[c][1] })),
     traits: [
       { label: 'Builder', value: traits.build }, { label: 'Night owl', value: traits.night },
       { label: 'Delegator', value: traits.delegate }, { label: 'Marathoner', value: traits.marathon },
@@ -375,26 +421,56 @@ const data = {
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const jsonPath = path.join(OUT_DIR, `claude-wrapped-${YEAR}.json`);
 fs.writeFileSync(jsonPath, JSON.stringify(data, null, 2));
-const tpl = fs.readFileSync(path.join(SKILL, 'assets', 'template.html'), 'utf8');
-const b64 = f => fs.readFileSync(path.join(SKILL, 'assets', f)).toString('base64');
-const html = tpl
-  .replace('/*__WRAPPED_DATA__*/null', JSON.stringify(data).replace(/</g, '\\u003c'))
-  .replaceAll('__AIS_LOGO_DARK__', 'data:image/png;base64,' + b64('ais-logo-on-dark.png'))
-  .replaceAll('__AIS_LOGO_LIGHT__', 'data:image/png;base64,' + b64('ais-logo-on-light.png'));
-const htmlPath = path.join(OUT_DIR, `claude-wrapped-${YEAR}.html`);
-fs.writeFileSync(htmlPath, html);
+const written = renderAll(data);
 
 const t = data.totals;
 log('');
 log(`Done. ${t.prompts.toLocaleString()} prompts, ${t.activeHours.toLocaleString()} hours, ${t.activeDays} active days, top model ${models[0]?.name || 'n/a'}, personality ${persona.name}.`);
 if (chat) log(`Claude app: ${chat.conversations.toLocaleString()} chats, ${chat.messages.toLocaleString()} messages, ${chat.artifacts} artifacts.`);
-if (data.coverage.partial) log(`Note: your Claude Code history starts ${codeFirstDay}. Claude Code deletes transcripts after 30 days unless cleanupPeriodDays is raised.`);
-console.log(htmlPath);
+if (data.coverage.pruned) log(`Note: your Claude Code history starts ${codeFirstDay}. Claude Code deletes transcripts after 30 days unless cleanupPeriodDays is raised.`);
+else if (data.coverage.partial) log(`Note: your Claude Code history on this computer starts ${codeFirstDay}.`);
+for (const p of written) console.log(p);
+openPage(written[0]);
 
-if (OPEN) {
+// ---------- page building (also used by --render) ----------
+function buildHtml(pageData) {
+  const tpl = fs.readFileSync(path.join(SKILL, 'assets', 'template.html'), 'utf8');
+  const json = JSON.stringify(pageData).replace(/</g, '\\u003c');
+  return tpl.replace('/*__WRAPPED_DATA__*/null', () => json); // a function, so "$'" in a prompt can't be read as a replace pattern
+}
+// The public copy keeps the story but drops anything that identifies what you worked on:
+// prompt text, project and chat names, skill/command/connector names, and Claude's awards (which quote prompts).
+function publicCopy(d) {
+  const c = structuredClone(d);
+  c.publicCopy = true;
+  c.firstPrompt = null;
+  c.projects = [];
+  if (c.longestSession) c.longestSession.project = null;
+  if (c.chat?.longest) c.chat.longest.name = null;
+  c.skills = []; c.slash = []; c.mcp = []; c.agentTypes = [];
+  if (c.words) delete c.words.awards;
+  return c;
+}
+function renderAll(d) {
+  const wordsPath = path.join(OUT_DIR, `claude-wrapped-${d.year}.words.json`);
+  let words = null;
+  try { words = JSON.parse(fs.readFileSync(wordsPath, 'utf8')); } catch {}
+  const pageData = { ...d, words };
+  delete pageData.candidates; delete pageData.phrases; // award raw material never goes into a page
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  const out = [path.join(OUT_DIR, `claude-wrapped-${d.year}.html`)];
+  fs.writeFileSync(out[0], buildHtml(pageData));
+  if (PUBLIC_COPY) {
+    out.push(path.join(OUT_DIR, `claude-wrapped-${d.year}-public-copy.html`));
+    fs.writeFileSync(out[1], buildHtml(publicCopy(pageData)));
+  }
+  return out;
+}
+function openPage(p) {
+  if (!OPEN) return;
   try {
-    if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', htmlPath], { detached: true, stdio: 'ignore' }).unref();
-    else if (process.platform === 'darwin') spawn('open', [htmlPath], { detached: true, stdio: 'ignore' }).unref();
-    else spawn('xdg-open', [htmlPath], { detached: true, stdio: 'ignore' }).unref();
+    if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', p], { detached: true, stdio: 'ignore' }).unref();
+    else if (process.platform === 'darwin') spawn('open', [p], { detached: true, stdio: 'ignore' }).unref();
+    else spawn('xdg-open', [p], { detached: true, stdio: 'ignore' }).unref();
   } catch {}
 }
