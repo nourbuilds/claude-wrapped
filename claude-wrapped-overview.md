@@ -1,7 +1,7 @@
 # Claude Wrapped: overview
 
 Nour Eldin Zoghly's version of Nate Herk's MIT-licensed `claude-wrapped` skill. Started December 10, 2026; this version settled the same day.
-Repo: https://github.com/nourbuilds/claude-wrapped (private). Nate's original stays as the `upstream` remote, for pulling fixes; never pushed to.
+Repo: https://github.com/nourbuilds/claude-wrapped (public since December 10, 2026). Live demo: https://personal-vault-irk.pages.dev/artifacts/claude-wrapped-demo/ Nate's original stays as the `upstream` remote, for pulling fixes; never pushed to.
 
 ## What this version adds
 
@@ -19,7 +19,6 @@ node scripts/wrapped.mjs --no-open [--name Alex] [--out ~/claude-wrapped]   # sc
 node scripts/wrapped.mjs --render --public-copy [--out ...]                 # rebuild the pages with the words
 ```
 
-## Open items
+## Demo data
 
-- README screenshots are still the original's sample images; refresh them from `?demo=1` before making the repo public.
-- Making it public: confirm the "Claude Wrapped" name is fine as an unofficial fan project, as the original does.
+The sample user "Alex" lives in `DEMO` inside `assets/template.html` (stats plus sample Claude lines). README images in `docs/` are made from it with `?demo=1`, never from a real person's page.
