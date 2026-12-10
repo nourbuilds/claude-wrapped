@@ -47,7 +47,7 @@ You need [Claude Code](https://claude.com/claude-code) (the terminal app, or the
 **Easiest:** open Claude Code and paste this:
 
 ```
-Install the skill from <this repo's URL> into my ~/.claude/skills/claude-wrapped folder
+Install the skill from https://github.com/nourbuilds/claude-wrapped into my ~/.claude/skills/claude-wrapped folder
 ```
 
 **Or do it yourself:**
@@ -55,13 +55,13 @@ Install the skill from <this repo's URL> into my ~/.claude/skills/claude-wrapped
 Mac or Linux:
 
 ```bash
-git clone <this repo's URL> ~/.claude/skills/claude-wrapped
+git clone https://github.com/nourbuilds/claude-wrapped ~/.claude/skills/claude-wrapped
 ```
 
 Windows (PowerShell):
 
 ```powershell
-git clone <this repo's URL> "$env:USERPROFILE\.claude\skills\claude-wrapped"
+git clone https://github.com/nourbuilds/claude-wrapped "$env:USERPROFILE\.claude\skills\claude-wrapped"
 ```
 
 ### Recommended setting (do this first)

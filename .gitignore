@@ -1,3 +1,8 @@
 node_modules/
 .DS_Store
 *.log
+claude-wrapped-*.json
+claude-wrapped-*.html
+claude-wrapped-*.mp4
+claude-wrapped-*.webm
+*.words.json
