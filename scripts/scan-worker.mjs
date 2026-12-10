@@ -37,12 +37,13 @@ const markMinutes = (from, to) => {
 const CAND_MAX = 5;
 const cands = { longest: [], night: [], heated: [], polite: [], hype: [], curious: [], pushback: [] };
 const phrases = {};
-const SECRETISH = /(sk-[a-z0-9]{6}|ghp_|xox[bp]-|AKIA[0-9A-Z]{8}|password|passwd|api[_-]?key|secret|token=|BEGIN [A-Z ]*PRIVATE)/i;
+// Anything that looks like a credential keeps the prompt out of the stats file entirely.
+const SECRETISH = /(sk-[a-z0-9_-]{8}|gsk_|ghp_|github_pat_|xox[abpr]-|AKIA[0-9A-Z]{8}|AIza[0-9A-Za-z_-]{20}|password|passwd|api[_-]?key|secret|token=|bearer |BEGIN [A-Z ]*PRIVATE|\b[A-Za-z0-9_-]{40,}\b)/i;
 function keep(cat, item) {
   const L = cands[cat]; L.push(item); L.sort((a, b) => b.score - a.score); if (L.length > CAND_MAX) L.length = CAND_MAX;
 }
 // Prompts written by scripts or orchestrators (worker briefs, role prompts) aren't "you", so a session that opens with one is skipped.
-const SCRIPTED = /^(isolation notice|you are (a|an|the) |run exactly|your (task|job) is|task:|system:)/i;
+const SCRIPTED = /^(isolation notice|you are (a|an|the) |you are checking|you are reviewing|you're being oriented|run exactly|your (task|job) is|task:|system:)/i;
 function collectCandidate(prompt, words, ts, d, S) {
   const flat = prompt.replace(/\s+/g, ' ').trim();
   if (S.prompts === 1 && (SCRIPTED.test(flat) || flat.includes('ISOLATION NOTICE'))) S.scripted = true;
@@ -105,7 +106,7 @@ function processFile(file) {
 
   const S = {
     id: sessionId, project, cwd: null, start: 0, end: 0, activeMs: 0, prompts: 0, msgs: 0, tokens: 0,
-    entry: null, text: '', textPrompts: 0, last: 0, days: new Set(), firstDay: null,
+    entry: null, text: '', textPrompts: 0, sub: 0, last: 0, days: new Set(), firstDay: null,
   };
 
   const touch = (ts, kind) => {
@@ -156,7 +157,9 @@ function processFile(file) {
   A.sessions.push({
     project: projectName(S.cwd) || S.project, cwd: S.cwd, start: S.start, end: S.end,
     activeMin: Math.round(S.activeMs / 60000), prompts: S.prompts, msgs: S.msgs, tokens: S.tokens,
-    entry: S.entry, cat, weekday: sd.getDay(),
+    entry: S.entry, cat, weekday: sd.getDay(), sub: S.sub,
+    // What the session opened with, so Claude can sort sessions into real genres. Local only.
+    opener: S.scripted || /^sdk/.test(S.entry || '') ? null : (S.opener || null),
   });
 }
 
@@ -223,7 +226,7 @@ function handleLine(line, S, isSub, touch) {
           inc(A.tools, 'MCP');
         } else inc(A.tools, name);
         if (name === 'Skill' && inp.skill) inc(A.skills, String(inp.skill).replace(/^\//, ''));
-        if ((name === 'Task' || name === 'Agent')) { A.subagentsSpawned++; inc(A.agentTypes, inp.subagent_type || 'general-purpose'); }
+        if ((name === 'Task' || name === 'Agent')) { A.subagentsSpawned++; if (!isSub) S.sub++; inc(A.agentTypes, inp.subagent_type || 'general-purpose'); }
         if (name === 'WebFetch') A.webFetches++;
         if (name === 'WebSearch') A.webSearches++;
         if (name === 'TodoWrite') A.todoUpdates++;
@@ -278,6 +281,7 @@ function handleLine(line, S, isSub, touch) {
   const words = scorePrompt(A, prompt);
   if (!cmd && !/^sdk/.test(o.entrypoint || S.entry || '')) collectCandidate(prompt, words, ts, d, S); // skip slash commands and scripted runs
 
+  if (!S.opener && !cmd && !SECRETISH.test(prompt)) S.opener = prompt.replace(/\s+/g, ' ').trim().slice(0, 180);
   if (S.textPrompts < 3) { S.text += ' ' + prompt.slice(0, 1500); S.textPrompts++; }
   const snippet = prompt.replace(/\s+/g, ' ').slice(0, 160);
   if (!A.firstPrompt || ts < A.firstPrompt.ts) A.firstPrompt = { ts, text: snippet, project: projectName(S.cwd) };

@@ -2,13 +2,13 @@
 
 Your year with Claude, told like Spotify Wrapped. Type `/claude-wrapped` in Claude Code, and it turns the history already on your computer into a story: your hours, top model, most-played skills, your biggest day, the receipts, and your Claude personality, with its own music and a share card at the end.
 
-Based on [claude-wrapped](https://github.com/nateherkai/claude-wrapped) by Nate Herkai. An unofficial fan project, not affiliated with Anthropic or Spotify.
+An unofficial fan project, not affiliated with Anthropic or Spotify.
 
 ![Claude Wrapped slides: cover, hours, top model, receipts, personality, and the share card](docs/hero.jpg)
 
 ## What you'll get
 
-Up to 23 full-screen slides you tap through like a story, with a soundtrack that builds as the reveals get bigger. These screenshots use sample data from a made-up user, so yours will show your own numbers.
+Up to 29 full-screen slides you tap through like a story, with a soundtrack that builds as the reveals get bigger. These screenshots use sample data from a made-up user, so yours will show your own numbers.
 
 | | | | |
 |:---:|:---:|:---:|:---:|
@@ -19,20 +19,34 @@ Up to 23 full-screen slides you tap through like a story, with a soundtrack that
 
 Along the way it also covers your top projects, Claude's toolbox, your genres, languages, your Claude clock, your biggest day, what your year would have cost at API prices, and roughly where you rank.
 
+Claude writes part of it for you: your personality name, your genres, short reactions under the big numbers, an awards night built from your own prompts, a roast, a toast and a prediction for next year. Three guessing games keep you tapping.
+
+At the end:
+
+- **Blend:** swap a short code with a friend and get a side-by-side comparison with a compatibility score. The code carries your name, personality and a few totals, never prompts or project names.
+- **Save as video:** in Chrome or Edge on a computer, records the whole story with its music, ready for Stories.
+- **Public copy:** an optional second page with your personal details removed (prompts, project and chat names, skill names, awards), for sharing or screen recording.
+
 At the end you get a 1080x1920 share card in four colors. It leaves out your prompts and project names, so it's safe to post.
 
 | | | | |
 |:---:|:---:|:---:|:---:|
 | <img src="docs/card-1.jpg" width="180" alt="Share card, orange"> | <img src="docs/card-2.jpg" width="180" alt="Share card, purple"> | <img src="docs/card-3.jpg" width="180" alt="Share card, dark"> | <img src="docs/card-4.jpg" width="180" alt="Share card, pink"> |
 
+## Who it's for
+
+It works best for **Claude Code users**. Claude Code keeps a detailed log of every session on your computer (models, tools, skills, hours, tokens), and that log is what makes most of the slides.
+
+If you only use the Claude app (claude.ai, Desktop, phone), it still works, with a shorter story. See "Only use the Claude app?" below.
+
 ## Install
 
-You need [Claude Code](https://claude.com/claude-code) and Node 18 or newer (`node --version`; get it at [nodejs.org](https://nodejs.org)).
+You need [Claude Code](https://claude.com/claude-code) (the terminal app, or the Code tab in Claude Desktop) and Node 18 or newer (`node --version`; get it at [nodejs.org](https://nodejs.org)).
 
 **Easiest:** open Claude Code and paste this:
 
 ```
-Install the skill from https://github.com/nateherkai/claude-wrapped into my ~/.claude/skills/claude-wrapped folder
+Install the skill from <this repo's URL> into my ~/.claude/skills/claude-wrapped folder
 ```
 
 **Or do it yourself:**
@@ -40,14 +54,24 @@ Install the skill from https://github.com/nateherkai/claude-wrapped into my ~/.c
 Mac or Linux:
 
 ```bash
-git clone https://github.com/nateherkai/claude-wrapped ~/.claude/skills/claude-wrapped
+git clone <this repo's URL> ~/.claude/skills/claude-wrapped
 ```
 
 Windows (PowerShell):
 
 ```powershell
-git clone https://github.com/nateherkai/claude-wrapped "$env:USERPROFILE\.claude\skills\claude-wrapped"
+git clone <this repo's URL> "$env:USERPROFILE\.claude\skills\claude-wrapped"
 ```
+
+### Recommended setting (do this first)
+
+Claude Code deletes sessions older than 30 days by default, which would cut your Wrapped to one month. To keep a whole year, add this to `~/.claude/settings.json`:
+
+```json
+{ "cleanupPeriodDays": 400 }
+```
+
+It only protects history from now on; anything already deleted is gone. If your Wrapped starts later than you expected, the last slide tells you why.
 
 ## Run
 
@@ -65,11 +89,11 @@ You can also run it without Claude:
 node ~/.claude/skills/claude-wrapped/scripts/wrapped.mjs
 ```
 
-Options: `--year 2025`, `--name Alex`, `--chat <export zip>`, `--out <folder>`, `--no-open`.
+Options: `--year 2025`, `--name Alex`, `--chat <export zip>`, `--out <folder>`, `--no-open`, `--public-copy`. Run without Claude, you get everything except the parts Claude writes.
 
 The page is saved to `~/claude-wrapped/claude-wrapped-<year>.html`. It's one file, so you can open it again any time.
 
-## Use the Claude app too?
+## Only use the Claude app?
 
 Your Claude Code history is on your computer, but your Claude app chats live on claude.ai. To add them:
 
@@ -77,22 +101,18 @@ Your Claude Code history is on your computer, but your Claude app chats live on 
 2. Anthropic emails you a download link. Download the zip right away, because the link expires after 24 hours.
 3. Run `/claude-wrapped` and tell Claude where the zip is, for example "use my export at ~/Downloads/data-2026-12-01.zip".
 
-You don't need to unzip it. On Team and Enterprise plans an owner may need to allow exports first. If you only use the Claude app, you still run this from Claude Code.
+You don't need to unzip it. On Team and Enterprise plans an owner may need to allow exports first.
+
+No terminal? Open Claude Desktop, switch to the **Code** tab, install the skill there, and run `/claude-wrapped` with the zip. A chat-only Wrapped has no model, skills, tools, languages, value or rank slides, because the export doesn't carry that data.
 
 The export format isn't published, so if your export reads as zero chats, the script prints what it found. Please open an issue with that output (not your chats).
 
 ## Privacy
 
-Everything runs on your computer and nothing is uploaded. The page shows your first prompt of the year, your project folder names, and your longest chat's title. The share card leaves all of those out, so it's safe to post.
+Everything runs on your computer and nothing is uploaded. Your private page shows your first prompt of the year, project folder names, your longest chat's title and the awards (quotes of your own prompts). The public copy and the share card leave all of those out.
 
-## Want a full year next time?
+## Credits and license
 
-Claude Code deletes sessions older than 30 days by default. To keep a whole year, add this to `~/.claude/settings.json`:
+Built on [claude-wrapped](https://github.com/nateherkai/claude-wrapped) by Nate Herk, which made the scanner, the story player and the original design. This version adds the Claude-written lines, awards, the new personality, Blend, video export, the public copy and a new soundtrack.
 
-```json
-{ "cleanupPeriodDays": 400 }
-```
-
-## License
-
-MIT. Original work copyright (c) Nate Herkai; see `LICENSE`.
+MIT. See `LICENSE`.

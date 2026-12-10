@@ -47,6 +47,7 @@ export function newAgg() {
     days: {},                 // YYYY-MM-DD -> { prompts, msgs, minutes, tokens, sessions }
     sessions: [],
     prompts: 0, promptWords: 0, slashPrompts: 0,
+    explore: 0, revisit: 0, // how you work with Claude: thinking out loud vs giving orders, and circling back
     please: 0, thanks: 0, sorry: 0, swears: 0, pushback: 0, allCaps: 0, questions: 0, wow: 0,
     interrupts: 0, absolutelyRight: 0, greatQuestion: 0, claudeWords: 0, assistantTurns: 0,
     gitCommits: 0, gitPushes: 0, webSearches: 0, webFetches: 0, subagentsSpawned: 0, todoUpdates: 0,
@@ -69,6 +70,12 @@ export function scorePrompt(A, prompt) {
   if (/\b(that'?s wrong|still (not|broken|doesn'?t|isn'?t)|not what i (asked|wanted)|doesn'?t work|try again|you broke|nope)\b/.test(low)) A.pushback++;
   if (/\b(wow|amazing|incredible|perfect|beautiful|love it|nailed it|awesome|insane)\b/.test(low)) A.wow++;
   if (prompt.includes('?')) A.questions++;
+  // Exploring: a real question or thinking out loud. "Can you do X?" is a request, not exploring.
+  const t = low.trim();
+  const request = /^(can|could|would|will) (you|u)\b|^(pls|please)\b/.test(t);
+  if ((prompt.includes('?') && !request) || /^(what|why|how|explain|should|is|are|does|do|which|compare|thoughts|tell me|walk me|help me understand)\b/.test(t)) A.explore++;
+  // Circling back: re-runs, checks and status pings on work already handed over.
+  if (/\b(try again|redo|another pass|double[- ]?check|verify|are you sure|still (not|broken|doesn'?t|isn'?t)|that'?s wrong|not what i|didn'?t work|doesn'?t work|nope|what'?s the status|any updates|did it work|is it done)\b/.test(low)) A.revisit++;
   const letters = prompt.replace(/[^A-Za-z]/g, '');
   if (letters.length >= 12 && letters.replace(/[^A-Z]/g, '').length / letters.length > 0.75) A.allCaps++;
   return words;

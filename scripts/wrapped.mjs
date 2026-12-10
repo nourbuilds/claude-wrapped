@@ -266,90 +266,49 @@ const BUCKETS = [0.01, 0.1, 0.5, 1, 2, 3, 5, 10, 15, 20, 25, 30, 40, 50];
 const topPct = BUCKETS.find(b => topRaw <= b) ?? null;
 
 // ---------- personality ----------
-const T = A.tools || {};
-const builds = (T.Edit || 0) + (T.Write || 0) + (T.MultiEdit || 0) + (T.NotebookEdit || 0);
-const reads = (T.Read || 0) + (T.Grep || 0) + (T.Glob || 0) + (T.WebFetch || 0) + (T.WebSearch || 0) + (T.LS || 0);
+// A fingerprint of how you work WITH Claude, not how much you use it (volume saturates for heavy users).
+// Two main axes pick the family; two more add colour. Thresholds are this tool's conventions, not population norms.
+// Claude can then name the result (words.personality) from these numbers and the evidence.
+const clamp = x => Math.max(0, Math.min(1, x));
+const Pn = Math.max(1, A.prompts);
+const exploreShare = (A.explore || 0) / Pn;                                          // real questions / thinking out loud
+const revisitShare = ((A.revisit || 0) + (A.pushback || 0) + (A.interrupts || 0)) / Pn; // re-runs, checks, pushback, Esc
+const humanSessions = sessionsMain.filter(s => s.entry !== 'claude.ai' && s.opener); // sessions a person opened (not scripted workers)
+const leadShare = humanSessions.length ? humanSessions.filter(s => s.sub > 0).length / humanSessions.length : 0; // sessions that ran a team
+const promptTotal = sessionsMain.reduce((a, s) => a + s.prompts, 0) || 1;
+const top2Share = projects.slice(0, 2).reduce((a, p) => a + p.prompts, 0) / promptTotal;
 const hoursTotal = A.hours.reduce((a, b) => a + b, 0) || 1;
 const share = (from, to) => { let n = 0; for (let h = from; h !== to; h = (h + 1) % 24) n += A.hours[h]; return n / hoursTotal; };
 const sessionsN = Math.max(1, sessionsMain.length);
 const activeDaysN = Math.max(1, activeDayKeys.length);
-const clamp = x => Math.max(0, Math.min(1, x));
-const caseShare = name => (caseMap[name]?.prompts || 0) / caseTotal;
-const traits = {
-  build: builds / Math.max(1, builds + reads),
-  night: share(21, 4),
-  early: share(5, 10),
-  delegate: clamp((A.subagentsSpawned || 0) / sessionsN / 3),
-  marathon: clamp(medianSession / 90),
-  polite: clamp(((A.please || 0) + (A.thanks || 0)) / Math.max(1, A.prompts) / 0.25),
-  toolsmith: clamp((((T.Skill || 0) + (T.MCP || 0)) / Math.max(1, toolTotal)) / 0.08 + (A.slashPrompts || 0) / Math.max(1, A.prompts) * 2),
-  shipper: clamp((A.gitCommits || 0) / activeDaysN / 6),
-  research: reads / Math.max(1, builds + reads),
-  variety: clamp(projects.length / 25),
-  speed: clamp(sessionsN / activeDaysN / 8),
-  // Prompt-based traits: these work for Claude app users too, who have no tool data.
-  curious: clamp((A.questions || 0) / Math.max(1, A.prompts) / 0.5),
-  perfectionist: clamp(((A.pushback || 0) + (A.interrupts || 0)) / Math.max(1, A.prompts) / 0.08),
-  hype: clamp((A.wow || 0) / Math.max(1, A.prompts) / 0.06),
-  novelist: clamp(((A.promptWords || 0) / Math.max(1, A.prompts)) / 150),
-};
-const ARCHETYPES = [
-  { key: 'architect', name: 'The Architect', score: traits.build * 0.6 + traits.marathon * 0.4, colors: ['#FF6B35', '#FFD23F'],
-    tagline: 'You came to build, and you built a lot.', desc: 'Most of your Claude time went into making things: new files, big edits, whole systems. You think in blueprints and let Claude lay the bricks.' },
-  { key: 'owl', name: 'The Night Owl', score: traits.night * 1.6, colors: ['#5B2EFF', '#00E5FF'],
-    tagline: 'Your best ideas show up after dark.', desc: 'A big share of your prompts landed after 9 PM. While everyone else slept, you and Claude were shipping.' },
-  { key: 'lark', name: 'The Early Bird', score: traits.early * 1.4, colors: ['#FFB703', '#FF5D8F'],
-    tagline: 'Coffee, then Claude.', desc: 'You get your best work done before most people open their laptops. Your mornings are where the magic happens.' },
-  { key: 'delegator', name: 'The Delegator', score: traits.delegate * 1.1, colors: ['#00C2A8', '#B4FF39'],
-    tagline: 'Why do it alone when you can run a team?', desc: 'You spun up subagents like a manager with an unlimited hiring budget. You run Claude like a team, not a chat.' },
-  { key: 'shipper', name: 'The Shipper', score: traits.shipper, colors: ['#FF3D71', '#FFC93C'],
-    tagline: 'If it is not committed, it did not happen.', desc: 'Your sessions end in commits. You treat Claude as a teammate who has to get things out the door.' },
-  { key: 'toolsmith', name: 'The Toolsmith', score: traits.toolsmith * 0.9, colors: ['#7B2FF7', '#F72585'],
-    tagline: 'You built the tools that build the things.', desc: 'Skills, slash commands, and connectors run your workflow. You have turned Claude into your own custom machine.' },
-  { key: 'marathoner', name: 'The Marathoner', score: traits.marathon * 0.85, colors: ['#0EAD69', '#3BCEAC'],
-    tagline: 'You do not start a session. You move in.', desc: 'Your sessions run long and deep. Once you pick up a problem, you stay with it until it is done.' },
-  { key: 'speedrunner', name: 'The Speedrunner', score: (1 - traits.marathon) * 0.45 + traits.speed * 0.45, colors: ['#FF006E', '#3A86FF'],
-    tagline: 'In, done, next.', desc: 'Lots of short, sharp sessions. You know exactly what you want, you ask for it, and you move on.' },
-  { key: 'wordsmith', name: 'The Wordsmith', score: caseShare('Writing & content') * 1.8, colors: ['#E63946', '#F1FAEE'],
-    tagline: 'Your keyboard has a voice.', desc: 'Scripts, posts, emails, and outlines. Claude was your writing partner more than your coding partner.' },
-  { key: 'detective', name: 'The Detective', score: caseShare('Fixing bugs') * 1.8 + traits.research * 0.15, colors: ['#2EC4B6', '#CBF3F0'],
-    tagline: 'No bug survives you.', desc: 'You spent the year hunting down what was broken and why. Error messages do not scare you. They tell you where to look.' },
-  { key: 'explorer', name: 'The Explorer', score: traits.variety * 0.6 + traits.research * 0.3, colors: ['#FB8500', '#8ECAE6'],
-    tagline: 'A new project every time you blink.', desc: 'You bounced across more projects than most people touch in a career. Curiosity is your operating system.' },
-  { key: 'diplomat', name: 'The Diplomat', score: traits.polite * 0.8, colors: ['#FF8FAB', '#FFE5EC'],
-    tagline: 'Manners, even with machines.', desc: 'You said please and thank you more than almost anyone. When the AI takes over, you are on the safe list.' },
-  { key: 'philosopher', name: 'The Philosopher', score: traits.curious * 0.85, colors: ['#3A0CA3', '#4CC9F0'],
-    tagline: 'You came with questions, not orders.', desc: 'A big share of your prompts ended in a question mark. You use Claude to think out loud and understand why, not just how.' },
-  { key: 'perfectionist', name: 'The Perfectionist', score: traits.perfectionist * 0.85, colors: ['#D00000', '#FFBA08'],
-    tagline: 'Close is not done.', desc: 'You pushed back, hit Esc, and asked for another pass more than most. Claude learned your standards the hard way.' },
-  { key: 'hype', name: 'The Hype Machine', score: traits.hype * 0.9, colors: ['#FF4D6D', '#FFD60A'],
-    tagline: 'Every good answer got a standing ovation.', desc: 'Wow, perfect, love it. You celebrate wins out loud, and Claude got more compliments from you than most coworkers ever do.' },
-  { key: 'novelist', name: 'The Novelist', score: traits.novelist * 0.75, colors: ['#6A4C93', '#F4A261'],
-    tagline: 'Your prompts have chapters.', desc: 'Your prompts run long: full context, background, examples. You brief Claude like a new hire you actually want to succeed.' },
+const dims = [
+  { key: 'discuss', left: 'Direct', right: 'Discuss', value: clamp((exploreShare - 0.1) / 0.4), raw: exploreShare },
+  { key: 'revisit', left: 'Move on', right: 'Circle back', value: clamp((revisitShare - 0.01) / 0.08), raw: revisitShare },
+  { key: 'wide', left: 'Focused', right: 'Wide', value: clamp((1 - top2Share - 0.1) / 0.6), raw: 1 - top2Share },
+  { key: 'lead', left: 'Solo', right: 'Team lead', value: clamp(leadShare / 0.4), raw: leadShare },
 ];
-const ranked = [...ARCHETYPES].sort((a, b) => b.score - a.score);
-const persona = ranked[0], runnerUp = ranked[1];
-// How strongly you match each of your top three types (100% = the type fits you completely).
-const mix = ranked.slice(0, 3).map(a => ({ name: a.name, match: Math.round(clamp(a.score) * 100) / 100 }));
-const meanHour = A.hours.reduce((a, n, h) => a + n * h, 0) / hoursTotal;
-const code = [
-  traits.build >= 0.3 ? 'B' : 'R',
-  (A.subagentsSpawned || 0) / sessionsN >= 0.5 ? 'D' : 'S',
-  traits.night > traits.early || meanHour >= 15 ? 'O' : 'L',
-  medianSession >= 20 ? 'M' : 'Q',
-].join('');
-const codeLegend = {
-  B: ['Builder', 'You write more than you read.'], R: ['Reader', 'You explore before you touch anything.'],
-  D: ['Delegator', 'You hand work to subagents.'], S: ['Solo', 'You and Claude, one on one.'],
-  O: ['Owl', 'You peak late.'], L: ['Lark', 'You peak early.'],
-  M: ['Marathon', 'Long, deep sessions.'], Q: ['Quick', 'Short, sharp sessions.'],
+const right = k => dims.find(d => d.key === k).value >= 0.5;
+const FAMILIES = {
+  'direct-move': { key: 'dispatcher', family: 'Dispatcher', name: 'The Dispatcher', tagline: 'Clear orders. Next.', colors: ['#FF3D71', '#FFC93C'],
+    desc: 'You tell Claude what you want and move on to the next thing. Fast, clear, rarely second-guessing.' },
+  'direct-back': { key: 'director', family: 'Director', name: 'The Director', tagline: 'You hand it over. Then you check the take.', colors: ['#FF6B35', '#FFD23F'],
+    desc: 'You give clear direction, then come back to check, push and ask for another take until it is right.' },
+  'discuss-move': { key: 'explorer', family: 'Explorer', name: 'The Explorer', tagline: 'You think out loud. Claude thinks back.', colors: ['#00C2A8', '#B4FF39'],
+    desc: 'You use Claude to think: questions, what-ifs and comparisons, then you take the idea and run.' },
+  'discuss-back': { key: 'sparring', family: 'Sparring Partner', name: 'The Sparring Partner', tagline: 'Every answer has to survive you.', colors: ['#5B2EFF', '#00E5FF'],
+    desc: 'You question, push back and question again. Claude earns every answer it gives you.' },
 };
-// Every one of the 16 four-letter codes has a name, so the code is a type of its own.
-const CODE_NAMES = {
-  BDOM: 'The Night Factory', BDOQ: 'The Midnight Dispatcher', BDLM: 'The Dawn Foreman', BDLQ: 'The Morning Dispatcher',
-  BSOM: 'The Night Craftsman', BSOQ: 'The Midnight Tinkerer', BSLM: 'The Early Architect', BSLQ: 'The Sunrise Sprinter',
-  RDOM: 'The Night Research Lab', RDOQ: 'The Owl Scout Leader', RDLM: 'The Morning Think Tank', RDLQ: 'The Dawn Scout',
-  RSOM: 'The Midnight Scholar', RSOQ: 'The Night Browser', RSLM: 'The Morning Philosopher', RSLQ: 'The Early Explorer',
+const fam = FAMILIES[`${right('discuss') ? 'discuss' : 'direct'}-${right('revisit') ? 'back' : 'move'}`];
+const code = [right('discuss') ? 'T' : 'D', right('revisit') ? 'C' : 'M', right('wide') ? 'W' : 'F', right('lead') ? 'L' : 'S'].join('');
+const codeLegend = { D: 'Direct', T: 'Talker', M: 'Moves on', C: 'Circles back', F: 'Focused', W: 'Wide', S: 'Solo', L: 'Team lead' };
+const nightShare = share(21, 4), earlyShare = share(5, 10);
+const persona = fam;
+// Evidence Claude can use when it names the personality (kept in the local JSON; harmless numbers only).
+const personaEvidence = {
+  prompts: A.prompts || 0, exploreShare: Math.round(exploreShare * 1000) / 1000, revisitShare: Math.round(revisitShare * 1000) / 1000,
+  leadShare: Math.round(leadShare * 1000) / 1000, top2ProjectShare: Math.round(top2Share * 1000) / 1000, nightShare: Math.round(nightShare * 1000) / 1000,
+  earlyShare: Math.round(earlyShare * 1000) / 1000, subagents: A.subagentsSpawned || 0, sessionsPerDay: Math.round(sessionsN / activeDaysN * 10) / 10,
+  questions: A.questions || 0, tryAgain: (A.phrases || {})['try again'] || 0, please: A.please || 0, thanks: A.thanks || 0,
 };
 
 // ---------- name ----------
@@ -405,16 +364,18 @@ const data = {
   firstPrompt: A.firstPrompt ? { date: dayKey(new Date(A.firstPrompt.ts)), text: A.firstPrompt.text, project: A.firstPrompt.project } : null,
   entrypoints: A.entrypoints || {},
   // Local only: raw material for Claude's awards. Stripped before anything is embedded in a page.
+  // Openers of the sessions that carried the most prompts, plus a spread of the rest: Claude reads these to name the genres.
+  openers: (() => { const w = sessionsMain.filter(s => s.opener); const byP = [...w].sort((a, b) => b.prompts - a.prompts);
+    const pick = byP.slice(0, 220).concat(byP.slice(220).filter((_, i, arr) => i % Math.max(1, Math.ceil(arr.length / 180)) === 0));
+    return pick.map(s => ({ t: s.opener, p: s.prompts, d: dayKey(new Date(s.start)), proj: s.project })); })(),
+  openerTotals: { sessions: sessionsMain.length, withOpener: sessionsMain.filter(s => s.opener).length, prompts: sessionsMain.reduce((a, s) => a + s.prompts, 0) },
   candidates: A.candidates || {},
   phrases: Object.fromEntries(Object.entries(A.phrases || {}).sort((a, b) => b[1] - a[1]).slice(0, 25)),
-  personality: { key: persona.key, name: persona.name, tagline: persona.tagline, desc: persona.desc, colors: persona.colors, runnerUp: runnerUp.name,
-    code, codeName: CODE_NAMES[code], mix,
-    vector: Object.fromEntries(['build', 'night', 'early', 'delegate', 'marathon', 'polite', 'toolsmith', 'research', 'curious', 'perfectionist', 'hype'].map(k => [k, Math.round(traits[k] * 100) / 100])),
-    legend: code.split('').map(c => ({ letter: c, word: codeLegend[c][0], line: codeLegend[c][1] })),
-    traits: [
-      { label: 'Builder', value: traits.build }, { label: 'Night owl', value: traits.night },
-      { label: 'Delegator', value: traits.delegate }, { label: 'Marathoner', value: traits.marathon },
-    ] },
+  personality: { key: fam.key, family: fam.family, name: fam.name, tagline: fam.tagline, desc: fam.desc, colors: fam.colors,
+    code, legend: code.split('').map(c => ({ letter: c, word: codeLegend[c] })),
+    dims: dims.map(d => ({ key: d.key, left: d.left, right: d.right, value: Math.round(d.value * 100) / 100 })),
+    vector: Object.fromEntries(dims.map(d => [d.key, Math.round(d.value * 100) / 100]).concat([['night', Math.round(nightShare * 100) / 100]])),
+    evidence: personaEvidence },
 };
 
 // ---------- render ----------
@@ -448,7 +409,7 @@ function publicCopy(d) {
   if (c.longestSession) c.longestSession.project = null;
   if (c.chat?.longest) c.chat.longest.name = null;
   c.skills = []; c.slash = []; c.mcp = []; c.agentTypes = [];
-  if (c.words) delete c.words.awards;
+  if (c.words) { delete c.words.awards; delete c.words.genres; }
   return c;
 }
 function renderAll(d) {
@@ -456,7 +417,7 @@ function renderAll(d) {
   let words = null;
   try { words = JSON.parse(fs.readFileSync(wordsPath, 'utf8')); } catch {}
   const pageData = { ...d, words };
-  delete pageData.candidates; delete pageData.phrases; // award raw material never goes into a page
+  delete pageData.candidates; delete pageData.phrases; delete pageData.openers; delete pageData.openerTotals; // award raw material never goes into a page
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const out = [path.join(OUT_DIR, `claude-wrapped-${d.year}.html`)];
   fs.writeFileSync(out[0], buildHtml(pageData));

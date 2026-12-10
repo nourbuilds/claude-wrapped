@@ -120,7 +120,14 @@ body{display:grid;place-items:center;transition:background .8s ease}
 .presented{text-align:center;margin-top:3cqw;font:700 2.3cqw/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;opacity:.7}
 /* Claude's words */
 .quote{font:500 4.2cqw/1.4 var(--mono);padding:4cqw;border-radius:4cqw;background:rgba(0,0,0,.18)}
-.say{font-weight:700;line-height:1.12;letter-spacing:-.02em}
+.say{font-weight:800;line-height:1.05;letter-spacing:-.025em}
+.quip{align-self:flex-start;max-width:88%;margin-top:3cqw;font-weight:800;font-size:4.4cqw;line-height:1.14;padding:2.6cqw 3.8cqw;border-radius:4cqw 4cqw 4cqw 1cqw;background:#161412;color:#F3EEE3;position:relative;z-index:3}
+.quip.dk{background:#F3EEE3;color:#161412}
+.quip::before{content:"CLAUDE";display:block;font:700 2cqw/1 var(--mono);letter-spacing:.1em;opacity:.6;margin-bottom:1cqw}
+.why{display:flex;flex-direction:column;gap:1.8cqw}.why div{font-weight:700;font-size:4.3cqw;line-height:1.18;padding-left:4.6cqw;position:relative}.why div::before{content:"";position:absolute;left:0;top:1.4cqw;width:2.2cqw;height:2.2cqw;border-radius:50%;background:currentColor}
+.dims{display:grid;gap:2.4cqw}.dim{display:grid;grid-template-columns:19cqw 1fr 19cqw;align-items:center;gap:2cqw;font:700 2.5cqw/1.1 var(--mono);text-transform:uppercase}.dim span:last-child{text-align:right}
+.dim .tr{position:relative;height:1.2cqw;border-radius:1cqw;background:rgba(255,255,255,.3)}.dim .tr i{position:absolute;top:50%;width:4.4cqw;height:4.4cqw;margin:-2.2cqw 0 0 -2.2cqw;border-radius:50%;background:#fff;box-shadow:0 0 0 1cqw rgba(255,255,255,.25)}
+.dim .on{opacity:1}.dim .off{opacity:.45}
 .award{border-radius:4cqw;padding:3.2cqw 3.6cqw;display:flex;flex-direction:column;gap:1.2cqw}
 .award .at{font:700 2.5cqw/1 var(--mono);text-transform:uppercase;letter-spacing:.08em;opacity:.8}
 .award .an{font-weight:800;font-size:5.2cqw;line-height:1;letter-spacing:-.02em}
@@ -194,6 +201,12 @@ const params = new URLSearchParams(location.search);
 if (!D || params.has('demo')) D = DEMO;
 const MUTED_START = params.has('mute');
 const WORDS = D.words || {}; // lines Claude wrote for this person (optional)
+// A short line from Claude on a stat slide (words.quips[slideId]); dark=true for dark slides.
+const quip = (id, d = 2.2, dark = false) => WORDS.quips && WORDS.quips[id] ? `<div class="quip a ${dark ? 'dk' : ''}" style="--d:${d}s">${esc(WORDS.quips[id])}</div>` : '';
+// Roast, toast and prediction come as a few short lines, shown one after another.
+const asLines = v => (Array.isArray(v) ? v : v ? [v] : []).filter(Boolean);
+const linesHtml = (ls, d0 = .9, color = '') => { const L = Math.max(...ls.map(l => l.length)); const fs = L <= 34 ? 8.6 : L <= 48 ? 7.4 : L <= 64 ? 6.4 : 5.6;
+  return `<div class="rank" style="gap:3.4cqw">${ls.map((l, i) => `<div class="say a" style="--d:${(d0 + i * 1.3).toFixed(1)}s;font-size:${fs}cqw;${color}">${esc(l)}</div>`).join('')}</div>`; };
 const sayStyle = (s, big = 8.2, small = 5.6) => { const n = String(s || '').length; return `font-size:${Math.max(small, Math.min(big, big - (n - 60) / 75))}cqw`; };
 
 /* ============================== helpers ============================== */
@@ -358,13 +371,11 @@ add({ id: 'cover', theme: 'cream', dur: 0, energy: 0, html: () => `
   </div>` });
 
 // 2. Intro
-add({ id: 'intro', theme: 'orange', dur: WORDS.oneLiner ? 8500 : 6000, energy: 1, html: () => `
+add({ id: 'intro', theme: 'orange', dur: 6000, energy: 1, html: () => `
   ${shapes([{k:'circle',x:58,y:-6,w:70,c:'#FF8E5E',t:16},{k:'star',x:-10,y:70,w:46,c:'#161412',t:20,r:60},{k:'stripes',x:68,y:74,w:34,c:'#FFF6EA',o:.5}])}
   <div class="content" style="justify-content:center">
-    ${WORDS.oneLiner ? `<div class="kicker a" style="--d:.15s">Claude's verdict on your ${YEAR}, in one line</div>
-    <div class="say a mt2" style="--d:.5s;${sayStyle(WORDS.oneLiner, 10, 7)}">${esc(WORDS.oneLiner)}</div>
-    <div class="h3 a mt3" style="--d:2.4s">Now let's look at how you got there.</div>` : `<div class="h1 a" style="--d:.15s">${YEAR} was a big year for you and Claude.</div>
-    <div class="h3 a mt3" style="--d:1.4s">You asked. Claude built.<br>Let's look back at all of it.</div>`}
+    <div class="h1 a" style="--d:.15s">${YEAR} was a big year for you and Claude.</div>
+    <div class="h3 a mt3" style="--d:1.4s">You asked. Claude built.<br>Let's look back at all of it.</div>
   </div>` });
 
 // 3. First prompt
@@ -396,6 +407,7 @@ add({ id: 'days', theme: 'lime', dur: 8500, energy: 2, html: () => {
     <div class="kicker a" style="--d:.1s">Showing up</div>
     <div class="h1 a mt1" style="--d:.2s">You opened Claude on <span style="color:#6C4BFF">${fmt(T.activeDays)}</span> days this year.</div>
     <div class="months mt3">${months}</div>
+    ${quip('days', 2.6)}
     <div class="spacer"></div>
     ${T.longestStreak > 1 ? `<div class="h3 a" style="--d:2.2s">Your longest streak: ${plural(T.longestStreak, 'day')} in a row${T.streakEnd ? ', ending ' + dateLong(T.streakEnd) : ''}.</div>` : ''}
   </div>`; } });
@@ -439,6 +451,7 @@ add({ id: 'hours', theme: 'pink', dur: 8000, energy: 3, cue: 'impact', html: () 
     <div class="spacer"></div>
     <div class="h3 a" style="--d:1.6s">That's ${hours >= 48 ? fmt(Math.round(hours / 24)) + ' full days' : hours >= 8 ? Math.round(hours / 8) + ' full workdays' : 'a solid start'}.</div>
     ${T.claudeHours > hours * 1.15 ? `<div class="body a mt2" style="--d:2.2s">And because you ran sessions side by side, Claude itself logged <b>${fmt(T.claudeHours)} hours</b> of work for you.</div>` : ''}
+    ${quip('hours', 3)}
   </div>` });
 
 // 7. Prompts and words
@@ -455,6 +468,7 @@ add({ id: 'hours', theme: 'pink', dur: 8000, energy: 3, cue: 'impact', html: () 
       <div class="spacer"></div>
       <div class="books">${Array.from({ length: nBooks }, (_, i) => `<i style="height:${(nBooks > 18 ? 12 : 18) + (i*37)%(nBooks > 18 ? 8 : 14)}cqw;background:${bookColors[i % bookColors.length]};--d:${(1.8 + i*0.06).toFixed(2)}s"></i>`).join('')}</div>
       <div class="h3 a mt2" style="--d:2.4s">${novels >= 1 ? `That's about ${fmt(Math.round(novels))} novel${Math.round(novels) === 1 ? '' : 's'} worth of words.` : `That's ${fmt(T.claudeWords)} words, written just for you.`}</div>
+      ${quip('words', 3)}
     </div>` });
 }
 
@@ -474,6 +488,7 @@ if (topModel) {
       <div class="kicker a" style="--d:.1s">Your top model</div>
       <div class="big pop" style="--d:.25s;font-size:${bigSize(topModel.name.split(' ').reduce((a, w) => w.length > a.length ? w : a, ''), 40)}cqw;margin-top:4cqw;line-height:.86">${topModel.name.split(' ').map(esc).join('<br>')}</div>
       <div class="h3 a mt2" style="--d:.8s">${pct(topModel.share)} of everything Claude did for you ran on ${esc(topModel.name)}.</div>
+      ${quip('model', 1.4)}
       <div class="spacer"></div>
       ${others.length ? `<div class="kicker a" style="--d:1.4s">The rest of your lineup</div>
       <div class="rank mt1">${others.map((m, i) => `<div class="barrow a" style="--d:${1.5 + i*.15}s"><span class="lab">${i+2}. ${esc(m.name)}</span><span class="track" style="background:rgba(22,20,18,.1)"><span class="fill" data-w="${Math.max(4, m.share / maxShare * 100)}" style="background:#161412"></span></span><span class="val">${pct(m.share)}</span></div>`).join('')}</div>` : ''}
@@ -549,8 +564,9 @@ if ((D.tools || []).length) {
 }
 
 // 13. Use cases ("genres")
-if ((D.useCases || []).length) {
-  const uc = D.useCases.filter(u => u.name !== 'Everything else').slice(0, 6);
+if ((D.useCases || []).length || (WORDS.genres || []).length) {
+  const G = (WORDS.genres || []).length ? WORDS.genres.slice(0, 6) : null; // Claude's own read of the sessions
+  const uc = G || D.useCases.filter(u => u.name !== 'Everything else').slice(0, 6);
   const top1 = uc[0] || D.useCases[0];
   const cols = ['#161412', '#6C4BFF', '#E2653A', '#FFF6EA', '#0F3B2D', '#55C6F5'];
   const fg = ['#FF7AB8', '#FFF8EE', '#161412', '#161412', '#A3F0C4', '#161412'];
@@ -567,8 +583,9 @@ if ((D.useCases || []).length) {
     if (ok) break; }
   add({ id: 'usecases', theme: 'pink', dur: 8500, energy: 3, html: () => `
     <div class="content">
-      <div class="kicker a" style="--d:.1s">Your genres</div>
-      <div class="h2 a mt1" style="--d:.2s">You used Claude for ${plural(D.useCases.length, 'kind')} of work. Your top genre was ${esc(top1.name)}.</div>
+      <div class="kicker a" style="--d:.1s">${G ? "Your genres, by Claude's read of your sessions" : 'Your genres'}</div>
+      <div class="h2 a mt1" style="--d:.2s">${G ? `Your top genre: ${esc(top1.name)}.` : `You used Claude for ${plural(D.useCases.length, 'kind')} of work. Your top genre was ${esc(top1.name)}.`}</div>
+      ${G && top1.note ? `<div class="body a mt1" style="--d:.5s">${esc(top1.note)}</div>` : ''}
       <div style="position:relative;width:${W}cqw;height:${H}cqw;margin-top:4cqw">${circles.map(c => `<div class="pop" style="--d:${.6 + c.i*.15}s;position:absolute;left:${c.x - c.r}cqw;top:${c.y - c.r}cqw;width:${2*c.r}cqw;height:${2*c.r}cqw;border-radius:50%;background:${cols[c.i]};color:${fg[c.i]};display:grid;place-items:center;text-align:center;padding:1.5cqw"><div><div style="font-weight:800;font-size:${Math.max(3, c.r/3.2)}cqw;line-height:1">${pct(c.u.share)}</div><div style="font-weight:700;font-size:${Math.max(2.4, c.r/7)}cqw;line-height:1.1;margin-top:.6cqw">${esc(c.u.name)}</div></div></div>`).join('')}</div>
     </div>` });
 }
@@ -611,6 +628,7 @@ if ((D.clock?.hours || []).some(Boolean)) {
       </svg>
       <div class="spacer"></div>
       ${topDay ? `<div class="h3 a" style="--d:1.8s">Your busiest day of the week: ${topDay}.</div>` : ''}
+      ${quip('clock', 2.6, true)}
     </div>` });
 }
 
@@ -631,6 +649,7 @@ if (D.biggestDay) {
       </div>
       <div class="spacer"></div>
       ${lsTxt ? `<div class="h3 a" style="--d:1.8s">Your longest session ran ${lsTxt}${ls.project ? ' in ' + esc(ls.project) : ''}.</div>` : ''}
+      ${quip('bigday', 2.6)}
     </div>` });
 }
 
@@ -658,12 +677,13 @@ if (D.biggestDay) {
   ];
   const forced = all.filter(x => x.force);
   const extra = all.filter(x => !x.force && x.v > 0).sort((a, b) => (b.v > 999 ? 0 : b.v) - (a.v > 999 ? 0 : a.v)).slice(0, 3);
-  const tiles = forced.concat(extra).slice(0, 6);
+  const tiles = forced.concat(extra).slice(0, WORDS.quips && WORDS.quips.receipts ? 4 : 6);
   const tc = [['#161412','#C8F43A'],['#FFF6EA','#161412'],['#E2653A','#161412'],['#FF7AB8','#161412'],['#161412','#FFF6EA'],['#55C6F5','#161412']];
   add({ id: 'receipts', theme: 'violet', dur: 10000, energy: 3, html: () => `
     <div class="content">
       <div class="kicker a" style="--d:.1s">The receipts</div>
       <div class="h2 a mt1" style="--d:.2s">We counted the little things too.</div>
+      ${quip('receipts', 3.2)}
       <div class="tiles mt2" style="flex:1;grid-auto-rows:1fr">${tiles.map((t, i) => `<div class="tile pop" style="--d:${.5 + i*.22}s;background:${tc[i][0]};color:${tc[i][1]};min-height:0"><b data-count="${t.v || 0}" style="font-size:${(t.v||0) > 99999 ? 7.4 : 9.5}cqw">0</b><span>${esc(t.l)}</span><em>${esc(t.q)}</em></div>`).join('')}</div>
     </div>` });
 }
@@ -701,6 +721,7 @@ if ((D.value?.usd || 0) > 0) {
       <div class="h2 a mt1" style="--d:.2s">At API prices, your year with Claude was worth</div>
       <div class="big a" style="--d:.5s;color:#FFC53D;font-size:${D.value.usd >= 100000 ? 19 : 23}cqw;margin-top:3cqw">$<span data-count="${D.value.usd}">0</span></div>
       <div class="h3 a mt2" style="--d:1.3s">That's about $${fmt(D.value.perActiveDay)} for every day you showed up, across ${short(T.tokens)} tokens.</div>
+      ${quip('value', 2, true)}
       <div class="spacer"></div>
       <div class="foot a" style="--d:1.8s">Estimate: your token counts times Anthropic's list prices per model. If you're on a subscription, this is not what you paid.</div>
     </div>` });
@@ -715,67 +736,69 @@ if (D.value?.topPct != null) {
       <div class="h2 a mt1" style="--d:.2s">You're in the</div>
       <div class="big pop" style="--d:.4s;color:#C8F43A;font-size:30cqw">top ${tp}%</div>
       <div class="h2 a" style="--d:.7s">of Claude Code users.</div>
+      ${quip('toppct', 1.4)}
       <div class="dots mt3 a" style="--d:1s">${Array.from({ length: 1000 }, (_, i) => `<i class="${i < lit ? 'me' : ''}"></i>`).reverse().join('')}</div>
       <div class="spacer"></div>
       <div class="foot a" style="--d:1.6s">Estimated from your daily usage against Anthropic's published Claude Code benchmark (about $13 a day on average, under $30 for 90% of users). Each dot is 1 in 1,000.</div>
     </div>` });
 }
 
-// 20-21. Personality
+// 20-21. Personality: a fingerprint of how you work with Claude, then Claude's name for it
 {
-  const p = D.personality || {};
-  add({ id: 'persona-tease', theme: 'night', dur: 4200, energy: 2, cue: 'riser', html: () => `
+  const p = D.personality || {}, wp = WORDS.personality || {};
+  const name = wp.name || p.name || 'The Builder', tagline = wp.tagline || p.tagline || '';
+  add({ id: 'persona-tease', theme: 'night', dur: 4600, energy: 2, cue: 'riser', html: () => `
     ${shapes([{k:'flower',x:-20,y:56,w:80,c:'#6C4BFF',t:10,o:.7},{k:'flower',x:46,y:-10,w:70,c:'#FF7AB8',t:12,o:.6}])}
     <div class="content" style="justify-content:center">
-      <div class="h2 a" style="--d:.1s">One more thing.</div>
-      <div class="h1 a mt2" style="--d:1.1s">We figured out your Claude personality.</div>
+      <div class="h2 a" style="--d:.1s">${esc(wp.tease || 'One more thing.')}</div>
+      <div class="h1 a mt2" style="--d:1.3s">So here's your Claude personality.</div>
     </div>` });
   const c1 = p.colors?.[0] || '#6C4BFF', c2 = p.colors?.[1] || '#FF7AB8';
-  add({ id: 'persona', theme: 'ink', dur: 11000, energy: 4, cue: 'impact', bg: c1, html: () => `
+  const receipts = (wp.receipts || []).slice(0, 3);
+  add({ id: 'persona', theme: 'ink', dur: 12500, energy: 4, cue: 'impact', bg: c1, html: () => `
     <div class="aura"><i style="width:90cqw;height:90cqw;left:-20cqw;top:-10cqw;background:${c1}"></i><i style="width:80cqw;height:80cqw;right:-25cqw;top:40cqh;background:${c2};animation-delay:-3s"></i><i style="width:60cqw;height:60cqw;left:10cqw;bottom:-20cqw;background:#161412;opacity:.6;animation-delay:-6s"></i></div>
     <div class="content" style="color:#fff;text-shadow:0 .4cqw 2cqw rgba(0,0,0,.25)">
-      <div class="kicker a" style="--d:.1s">Your Claude personality</div>
-      <div class="h1 pop mt1" style="--d:.3s;font-size:15cqw">${esc(p.name || 'The Builder')}</div>
-      <div class="h3 a mt2" style="--d:.8s">${esc(p.tagline || '')}</div>
-      <div class="code mt3">${(p.legend || []).map((l, i) => `<div class="pop" style="--d:${1.2 + i*.15}s"><b>${l.letter}</b><small>${esc(l.word)}</small></div>`).join('')}</div>
-      ${p.codeName ? `<div class="small a mt1" style="--d:1.7s;opacity:.95">${esc(p.code)} = ${esc(p.codeName)}, one of 16 codes</div>` : ''}
-      <div class="body a mt2" style="--d:1.9s">${esc(p.desc || '')}</div>
+      <div class="kicker a" style="--d:.1s">Your Claude personality${p.family ? ' &#183; ' + esc(p.family) + ' family' : ''}</div>
+      <div class="h1 pop mt1" style="--d:.3s;font-size:${name.length > 18 ? 12 : 15}cqw">${esc(name)}</div>
+      <div class="h3 a mt2" style="--d:.8s">${esc(tagline)}</div>
+      ${receipts.length ? `<div class="why mt3">${receipts.map((r, i) => `<div class="a" style="--d:${1.4 + i * .35}s">${esc(r)}</div>`).join('')}</div>` : `<div class="body a mt3" style="--d:1.4s">${esc(p.desc || '')}</div>`}
       <div class="spacer"></div>
-      ${(p.mix || []).length ? `<div class="kicker a" style="--d:2s;margin-bottom:2cqw">Your top 3 matches</div><div class="traits">${p.mix.map((t, i) => `<div class="mixrow a" style="--d:${2.1 + i*.15}s"><span>${esc(t.name.replace(/^The /, ''))}</span><span class="tm"><i style="width:${Math.round((t.match ?? t.share) * 100)}%"></i></span><span>${Math.round((t.match ?? t.share) * 100)}%</span></div>`).join('')}</div>`
-        : (p.traits || []).length ? `<div class="traits">${p.traits.slice(0, 4).map((t, i) => `<div class="trait a" style="--d:${2.1 + i*.15}s"><span>${esc(t.label)}</span><span class="tm"><i style="width:${Math.round(Math.max(.04, Math.min(1, t.value || 0)) * 100)}%"></i></span><span>${Math.round(Math.min(1, t.value || 0) * 100)}%</span></div>`).join('')}</div>` : ''}
+      ${(p.dims || []).length ? `<div class="kicker a" style="--d:2.3s;margin-bottom:2.4cqw">Your fingerprint: ${esc(p.code || '')}</div><div class="dims">${p.dims.map((d, i) => `<div class="dim a" style="--d:${2.4 + i * .15}s"><span class="${d.value < .5 ? 'on' : 'off'}">${esc(d.left)}</span><span class="tr"><i style="left:${Math.round(Math.max(.04, Math.min(.96, d.value)) * 100)}%"></i></span><span class="${d.value >= .5 ? 'on' : 'off'}">${esc(d.right)}</span></div>`).join('')}</div>` : ''}
     </div>` });
 }
 
-// 21b. Claude's review: roast, toast, and a prediction (written by Claude when the skill runs)
-if (WORDS.roast) add({ id: 'roast', theme: 'orange', dur: 8000 + WORDS.roast.length * 25, energy: 3, html: () => `
-  ${shapes([{k:'flower',x:60,y:-8,w:50,c:'#161412',t:14,o:.9},{k:'squiggle',x:-6,y:84,w:60,c:'#FFF6EA',o:.6}])}
-  <div class="content">
-    <div class="kicker a" style="--d:.1s">Claude's honest review</div>
-    <div class="h1 a mt1" style="--d:.25s">The roast.</div>
-    <div class="spacer"></div>
-    <div class="say a" style="--d:.9s;${sayStyle(WORDS.roast)}">${esc(WORDS.roast)}</div>
-    <div class="spacer"></div>
-    <div class="foot a" style="--d:1.6s">With love. Mostly.</div>
-  </div>` });
-if (WORDS.toast) add({ id: 'toast', theme: 'cream', dur: 8000 + WORDS.toast.length * 25, energy: 2, html: () => `
-  ${shapes([{k:'circle',x:66,y:-6,w:44,c:'#FFC53D',t:16},{k:'star',x:-8,y:78,w:34,c:'#6C4BFF',r:90}])}
-  <div class="content">
-    <div class="kicker a" style="--d:.1s">And now, seriously</div>
-    <div class="h1 a mt1" style="--d:.25s">The toast.</div>
-    <div class="spacer"></div>
-    <div class="say a" style="--d:.9s;${sayStyle(WORDS.toast)}">${esc(WORDS.toast)}</div>
-    <div class="spacer"></div>
-  </div>` });
-if (WORDS.prediction) add({ id: 'prediction', theme: 'night', dur: 8000 + WORDS.prediction.length * 25, energy: 3, html: () => `
-  ${shapes([{k:'ring',x:50,y:4,w:60,c:'#FF7AB8',t:10,o:.7},{k:'grid',x:-6,y:76,w:34,c:'#C8F43A',o:.5}])}
-  <div class="content">
-    <div class="kicker a" style="--d:.1s">Looking ahead</div>
-    <div class="h1 a mt1" style="--d:.25s">Claude predicts your ${YEAR + 1}.</div>
-    <div class="spacer"></div>
-    <div class="say a" style="--d:1s;color:#FF7AB8;${sayStyle(WORDS.prediction)}">${esc(WORDS.prediction)}</div>
-    <div class="spacer"></div>
-    <div class="foot a" style="--d:1.8s">Not a guarantee. Claude has been wrong before. You told it so many times.</div>
-  </div>` });
+// 21b. Claude's review: roast, toast and a prediction, each a few short lines (written by Claude when the skill runs)
+{
+  const R = asLines(WORDS.roast), To = asLines(WORDS.toast), Pr = asLines(WORDS.prediction);
+  if (R.length) add({ id: 'roast', theme: 'orange', dur: 5000 + R.length * 2200, energy: 3, cue: 'impact', html: () => `
+    ${shapes([{k:'flower',x:60,y:-8,w:50,c:'#161412',t:14,o:.9},{k:'squiggle',x:-6,y:86,w:60,c:'#FFF6EA',o:.6}])}
+    <div class="content">
+      <div class="kicker a" style="--d:.1s">Claude's honest review</div>
+      <div class="h1 a mt1" style="--d:.25s">The roast.</div>
+      <div class="spacer"></div>
+      ${linesHtml(R)}
+      <div class="spacer"></div>
+      <div class="foot a" style="--d:${(1.2 + R.length * 1.3).toFixed(1)}s">No refunds.</div>
+    </div>` });
+  if (To.length) add({ id: 'toast', theme: 'cream', dur: 5000 + To.length * 2200, energy: 2, html: () => `
+    ${shapes([{k:'circle',x:66,y:-6,w:44,c:'#FFC53D',t:16},{k:'star',x:-8,y:80,w:34,c:'#6C4BFF',r:90}])}
+    <div class="content">
+      <div class="kicker a" style="--d:.1s">OK, seriously</div>
+      <div class="h1 a mt1" style="--d:.25s">The toast.</div>
+      <div class="spacer"></div>
+      ${linesHtml(To)}
+      <div class="spacer"></div>
+    </div>` });
+  if (Pr.length) add({ id: 'prediction', theme: 'night', dur: 5000 + Pr.length * 2200, energy: 3, html: () => `
+    ${shapes([{k:'ring',x:50,y:4,w:60,c:'#FF7AB8',t:10,o:.7},{k:'grid',x:-6,y:78,w:34,c:'#C8F43A',o:.5}])}
+    <div class="content">
+      <div class="kicker a" style="--d:.1s">Looking ahead</div>
+      <div class="h1 a mt1" style="--d:.25s">Your ${YEAR + 1}, predicted.</div>
+      <div class="spacer"></div>
+      ${linesHtml(Pr, 1, 'color:#FF7AB8')}
+      <div class="spacer"></div>
+    </div>` });
+}
 
 // 22. Summary share card
 add({ id: 'summary', theme: 'ink', dur: 0, energy: 1, html: () => `
@@ -787,7 +810,6 @@ add({ id: 'summary', theme: 'ink', dur: 0, energy: 1, html: () => `
     <div class="actions" style="margin-top:2.4cqw"><button class="ghost" id="blendBtn">Blend with a friend</button><button class="ghost" id="recBtn">Save as video</button></div>
     ${D.coverage?.pruned ? `<div class="foot" style="text-align:center;margin-top:2.4cqw">Your ${CH ? 'Claude Code ' : ''}history starts ${dateLong(D.coverage.codeFirstDay || D.coverage.firstDay)} because Claude Code clears sessions older than 30 days by default. Set "cleanupPeriodDays": 400 in ~/.claude/settings.json for a full Wrapped next year.</div>`
       : D.coverage?.partial ? `<div class="foot" style="text-align:center;margin-top:2.4cqw">Your ${CH ? 'Claude Code ' : ''}history on this computer starts ${dateLong(D.coverage.codeFirstDay || D.coverage.firstDay)}.</div>` : ''}
-    <div class="presented">Based on claude-wrapped by Nate Herkai</div>
     <div class="unofficial">An unofficial fan project. Not affiliated with Anthropic or Spotify.</div>
   </div>`,
   enter(el) { Card.mount(el); el.querySelector('#blendBtn').onclick = e => { e.stopPropagation(); Blend.open(); }; el.querySelector('#recBtn').onclick = e => { e.stopPropagation(); Rec.intro(); }; } });
@@ -818,11 +840,11 @@ const Card = (() => {
     const nm = firstName ? `${firstName}'s year` : 'My year'; x.font = F(800, 96); x.fillText(ell(nm, 720), 80, 230);
     x.font = F(800, 96); x.fillText('with Claude', 80, 322);
     // personality panel
-    const p = D.personality || {};
+    const p = { ...(D.personality || {}), ...(WORDS.personality?.name ? { name: WORDS.personality.name } : {}) };
     x.fillStyle = th.panel; roundRect(x, 70, 380, 940, 330, 44); x.fill();
     x.fillStyle = th.pfg; x.font = M(700, 26); x.fillText('MY CLAUDE PERSONALITY', 120, 450);
     const ps = fit(p.name || 'The Builder', 840, 120, 60); x.font = F(800, ps); x.fillText(p.name || 'The Builder', 120, 450 + ps + 10);
-    { const lg = (p.legend || []).map(l => `${l.letter} ${l.word}`).join('  ·  '); let fs = 34; x.font = M(700, fs); while (fs > 18 && x.measureText(lg).width > 840) { fs -= 1; x.font = M(700, fs); } x.fillText(lg, 120, 668); }
+    { const lg = WORDS.personality?.tagline || (p.legend || []).map(l => `${l.letter} ${l.word}`).join('  ·  '); let fs = 34; x.font = M(700, fs); while (fs > 18 && x.measureText(lg).width > 840) { fs -= 1; x.font = M(700, fs); } x.fillText(lg, 120, 668); }
     // two columns
     const colY = 790; const col = (title, items, cx) => { x.fillStyle = th.fg; x.font = M(700, 26); x.fillText(title, cx, colY);
       items.slice(0, 3).forEach((it, i) => { x.font = F(800, 46); x.fillText(`${i + 1}`, cx, colY + 80 + i * 74); x.font = F(700, 44); x.fillText(ell(it, 400), cx + 46, colY + 80 + i * 74); }); };
@@ -838,7 +860,7 @@ const Card = (() => {
       x.fillStyle = th.fg; x.globalAlpha = .12; roundRect(x, sx - 10, sy - 10, 450, 200, 30); x.fill(); x.globalAlpha = 1;
       const vs = fit(v, 400, 92, 44); x.font = F(800, vs); x.fillText(v, sx + 24, sy + 100); x.font = M(700, 26); x.fillText(l.toUpperCase(), sx + 24, sy + 160); });
     // top genre line
-    const g = (D.useCases || []).find(u => u.name !== 'Everything else');
+    const g = (WORDS.genres || [])[0] || (D.useCases || []).find(u => u.name !== 'Everything else');
     x.fillStyle = th.fg;
     if (WORDS.oneLiner) { // Claude's one-line verdict, wrapped onto two lines
       x.font = M(700, 26); x.fillText('MY YEAR IN ONE LINE', 80, 1640);
@@ -876,8 +898,8 @@ const Blend = (() => {
   const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const dec = str => { const t = String(str).trim().replace(/^.*[?#&]blend=/, '').replace(/&.*$/, '').replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(decodeURIComponent(escape(atob(t + '==='.slice((t.length + 3) % 4))))); };
   function mine() { const p = D.personality || {}, r = D.receipts || {};
-    return { v: 1, n: firstName || 'Me', y: YEAR, pk: p.key, pn: p.name, c: p.code, cn: p.codeName, col: p.colors, h: T.activeHours || 0, d: T.activeDays || 0, s: T.longestStreak || 0,
-      pr: T.prompts || 0, ph: D.clock?.peakHour ?? 12, m: topModel?.name || null, g: (D.useCases || []).find(u => u.name !== 'Everything else')?.name || null,
+    return { v: 2, n: firstName || 'Me', y: YEAR, pk: p.key, pn: WORDS.personality?.name || p.name, c: p.code, cn: p.codeName, col: p.colors, h: T.activeHours || 0, d: T.activeDays || 0, s: T.longestStreak || 0,
+      pr: T.prompts || 0, ph: D.clock?.peakHour ?? 12, m: topModel?.name || null, g: (WORDS.genres || [])[0]?.name || (D.useCases || []).find(u => u.name !== 'Everything else')?.name || null,
       pl: r.please || 0, ty: r.thanks || 0, w: r.wow || 0, tr: p.vector || null }; }
   const code = () => enc(mine());
   function compat(a, b) {

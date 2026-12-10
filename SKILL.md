@@ -39,26 +39,33 @@ It reads two sources:
    - If it exits saying there's no history, they've barely used Claude Code on this computer. If they mostly use the Claude app, walk them through the export: on claude.ai or Claude Desktop, Settings > Privacy > Export data. Anthropic emails a download link that expires after 24 hours and isn't available from the phone apps. On Team and Enterprise plans an owner may have to allow it. Then run again with `--chat`.
    - If it says it couldn't read the export, it still builds from the Claude Code logs when there are any. Tell them what failed.
 
-4. **Write their lines.** Read `claude-wrapped-<year>.json` in the output folder: the totals, `receipts`, `personality`, `clock`, `biggestDay`, `phrases` (short prompts they repeat, with counts) and `candidates` (standout prompts by category: `longest`, `night`, `heated`, `polite`, `hype`, `curious`, `pushback`). Then write `claude-wrapped-<year>.words.json` next to it:
+4. **Write their lines.** Read `claude-wrapped-<year>.json` in the output folder: the totals, `receipts`, `personality` (the fingerprint, below), `clock`, `biggestDay`, `phrases` (short prompts they repeat, with counts), `candidates` (standout prompts by category: `longest`, `night`, `heated`, `polite`, `hype`, `curious`, `pushback`) and `openers` (the first prompt of their busiest sessions, with project and date). Then write `claude-wrapped-<year>.words.json` next to it:
 
    ```json
    {
-     "oneLiner": "one sentence, under 90 characters, their year in a line",
-     "roast": "2 to 4 sentences, under 300 characters, funny and built on their real numbers",
-     "toast": "2 to 4 sentences, under 300 characters, warm and specific",
-     "prediction": "1 or 2 sentences, under 220 characters, a playful guess about their next year",
-     "awards": [
-       { "title": "short award name", "date": "YYYY-MM-DD or omit", "quote": "their prompt, trimmed, under 130 characters", "line": "your one-line citation" }
-     ]
+     "personality": {
+       "tease": "the contradiction in their fingerprint, under 60 characters",
+       "name": "The <two words>",
+       "tagline": "two short sentences, under 60 characters",
+       "receipts": ["3 lines of evidence from their numbers, under 50 characters each"]
+     },
+     "genres": [ { "name": "2 to 4 words", "share": 0.44, "note": "one short line, top genre only" } ],
+     "quips": { "days": "...", "hours": "...", "words": "...", "model": "...", "clock": "...", "bigday": "...", "receipts": "...", "value": "...", "toppct": "..." },
+     "roast": ["4 short lines"],
+     "toast": ["4 short lines"],
+     "prediction": ["3 short lines"],
+     "awards": [ { "title": "3 to 4 words", "date": "YYYY-MM-DD", "quote": "their prompt, under 60 characters", "line": "your citation, under 40 characters" } ]
    }
    ```
 
-   Rules for the words:
-   - Use their real numbers and habits. Specific beats clever. No em-dashes.
-   - The roast teases habits (manners, catchphrases, 3 AM sessions, "try again" counts), never the person's looks, identity, health, job security or anything they'd be hurt by. Keep it something they'd happily show a friend.
-   - `oneLiner`, `roast`, `toast` and `prediction` also appear in the public copy and on the share card, so they must not quote prompts or name projects, companies, clients, people or products. Numbers and habits only.
-   - Awards (3 or 4) quote their own prompts and stay on their private copy only. Pick prompts that are funny or telling. Skip anything with secrets, other people's names, health, money, work-confidential detail, or anything that would embarrass them if a friend saw their screen. Skip prompts that read like a script or a pasted document rather than something they typed. Trim quotes to the best part and keep their spelling.
-   - If the history is too thin for good awards, leave `awards` out. Never invent a quote.
+   How to write each part:
+   - **Personality.** `personality.dims` holds four sliders from 0 to 1: `discuss` (direct asks vs real questions), `revisit` (moves on vs circles back), `wide` (one focus vs many areas), `lead` (does it solo vs runs agents). `family` is one of four (Dispatcher, Director, Explorer, Sparring Partner) and `code` is the four letters. Your job is the name: find the tension between their two strongest sliders and name that, not the family. "The Control Tower: you delegate the work, you keep the radar" beats "The Shipper". The tease states the contradiction as a hook before the reveal. Receipts are three facts from their numbers that prove the name.
+   - **Genres.** Read `openers` and group them into 4 to 6 genres in their own words (what the work actually was, like "AI photo production" or "Managing up"), not tool categories. Shares are your estimate by prompt volume and add to about 1. Only the top genre gets a `note`.
+   - **Quips.** One short line (under 60 characters) under a slide, reacting to that slide's number. Dry beats cute. Skip any slide where you have nothing good.
+   - **Roast, toast, prediction.** Arrays of short lines, each under 45 characters, shown one per line. No paragraphs. The roast is a roast: harsh, snarky, built on their real numbers (manners, catchphrases, 4 AM sessions, "try again" counts). It teases habits, never looks, identity, health, money or job security. The toast is specific and earned, not generic praise. The prediction is three playful guesses, each a punchline.
+   - **Awards** (3 or 4) quote their own prompts and stay on their private copy only. Pick prompts that are funny or telling. Skip anything with secrets, other people's names, health, money, work-confidential detail, or anything that would embarrass them if a friend saw their screen. Skip prompts that read like a script or a pasted document. Trim quotes to the best part and keep their spelling. If the history is too thin, leave `awards` out. Never invent a quote.
+   - Everything except awards and genres also appears in the public copy and on the share card, so it must not quote prompts or name projects, companies, clients, people or products. Numbers and habits only. Genres are dropped from the public copy.
+   - Use their real numbers. Specific beats clever. No em-dashes.
 
 5. Rebuild the page with the words (no rescan) and open it:
 
@@ -76,7 +83,7 @@ It reads two sources:
 
 ## What's in the story
 
-Cover, Claude's one-line verdict, first prompt of the year (typed out), days active as twelve little calendars with the longest streak, a guess-the-hours game, hours with Claude, prompts and words (as a shelf of novels), top model reveal, top projects, the Claude app (only with an export), most-played skills, Claude's toolbox, use-case "genres", languages, a guess-your-peak-time game, the Claude clock, the biggest day, a guess-your-please-count game, the receipts, the Claude Awards, the API-price value of the year, a top-percent estimate, the Claude personality (16 types, a named four-letter code out of 16, and their top 3 matches), the roast, the toast, the prediction, and the share card with Blend and video buttons.
+Cover, a one-line intro, first prompt of the year (typed out), days active as twelve little calendars with the longest streak, a guess-the-hours game, hours with Claude, prompts and words (as a shelf of novels), top model reveal, top projects, the Claude app (only with an export), most-played skills, Claude's toolbox, genres (Claude's read of their sessions), languages, a guess-your-peak-time game, the Claude clock, the biggest day, a guess-your-please-count game, the receipts, the Claude Awards, the API-price value of the year, a top-percent estimate, the Claude personality (a four-slider fingerprint, a four-letter code, and a name Claude writes for them), the roast, the toast, the prediction, and the share card with Blend and video buttons.
 
 Slides without data are skipped, and the words slides only appear after step 4. A chat-only Wrapped has no model, skills, tools, languages, value, or top-percent slides, because the export doesn't carry that data.
 
@@ -103,7 +110,3 @@ Controls: tap the right side to go forward, the left side to go back, press and 
 - The top percent comes from a log-normal fit to Anthropic's published Claude Code figure (about $13 per active day on average, under $30 for 90% of users). It's an estimate, and the slide footnote says that too.
 - The Blend compatibility score is for fun: how close two people's habits are, plus a bonus for matching code letters.
 - The claude.ai export format isn't published. The reader accepts both message shapes seen so far (a `text` field and `content` blocks). If a real export reads as zero chats, check its `conversations.json` against `chat-export.mjs`.
-
-## Credits
-
-Based on [claude-wrapped](https://github.com/nateherkai/claude-wrapped) by Nate Herkai (MIT). An unofficial fan project, not affiliated with Anthropic or Spotify.
